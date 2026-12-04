@@ -28,6 +28,8 @@ test('parseReleaseTitle reads the title (and year) off release and file names', 
   assert.equal(normalizeTitle("Marvel's Agents of S.H.I.E.L.D."), 'marvels agents of s h i e l d');
   assert.equal(normalizeTitle('Thunderbolts*'), 'thunderbolts');
   assert.equal(normalizeTitle('The Office'), 'office');
+  assert.equal(namesOtherTitle({ title: 'Mac Gyver S06E21 Folge 125 Lektion in Sachen Freundschaft.avi' },
+    { id: 'tt0088559', names: ['macgyver'], years: [1985, 1992] }, new Map()), false);
 });
 
 test('streamReleaseTitle prefers the file name, then a file line, then the torrent name', () => {
