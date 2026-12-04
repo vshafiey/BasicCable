@@ -362,7 +362,9 @@ async function tick() {
             }
             break;
           }
-          const wait = nextLookupAt - Date.now();
+          // Keep unrelated lookups apart, but don't add another 3–30s pause between failed titles in the same
+          // fallback chain. Those replacements are already being checked serially for one channel.
+          const wait = tries === 0 ? nextLookupAt - Date.now() : 0;
           if (wait > 0) await sleep(wait);
           // While we waited, a viewer may have prepared it, or the guide may have been replanned.
           const item = store.get('SELECT * FROM epg WHERE id = ?', id);
