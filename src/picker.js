@@ -83,7 +83,7 @@ function hdrRank(hdr, opts, avoidDV) {
 // Language hints only influence discovery order. FFprobe verifies actual audio tracks.
 const LANGUAGE_HINT_GROUPS = [
   ['deu', 'ger', 'de', 'german', 'deutsch'],
-  ['eng', 'english'],
+  ['eng', 'en', 'english'],
   ['fra', 'fre', 'fr', 'french', 'francais', 'français'],
   ['spa', 'spanish', 'espanol', 'español'],
   ['ita', 'italian', 'italiano'],
@@ -110,7 +110,11 @@ function languageHintRank(text, language) {
     a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   ).join('|');
   const pattern = new RegExp(`(?:^|[^a-z0-9])(?:${escaped})(?![a-z0-9])`, 'i');
-  return pattern.test(text) ? 0 : 1;
+  if (pattern.test(text)) return 0;
+  // Easynews and scene filenames often use a localized episode title instead of an ISO language tag.
+  // These distinctive German words are discovery hints; ffprobe remains the authority on audio tracks.
+  if (aliases.includes('deu') && /(?:^|[^a-z])(?:folge|deutsch|german|lektion|freundschaft)(?:$|[^a-z])/i.test(text)) return 0;
+  return 1;
 }
 
 /**
