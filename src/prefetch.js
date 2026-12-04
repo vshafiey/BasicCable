@@ -351,6 +351,7 @@ async function tick() {
         // Follow replacements: when an item has nothing playable, check what took its place right away
         // (after the usual spacing), so a run of bad episodes is skipped in one pass.
         let id = listed.id;
+        let followingFallback = false;
         for (let tries = 0; id && tries < 6; tries++) {
           const hit = ready.get(keyOf(listed, channel));
           if (fresh(hit) && tries === 0) {
@@ -364,7 +365,7 @@ async function tick() {
           }
           // Keep unrelated lookups apart, but don't add another 3–30s pause between failed titles in the same
           // fallback chain. Those replacements are already being checked serially for one channel.
-          const wait = tries === 0 ? nextLookupAt - Date.now() : 0;
+          const wait = followingFallback ? 0 : nextLookupAt - Date.now();
           if (wait > 0) await sleep(wait);
           // While we waited, a viewer may have prepared it, or the guide may have been replanned.
           const item = store.get('SELECT * FROM epg WHERE id = ?', id);
@@ -384,6 +385,7 @@ async function tick() {
           }
           if (!prep) {
             id = (await skipUnplayable(item, channel))?.id;
+            followingFallback = !!id;
             continue;
           }
           log.info(`prefetch: channel ${channel.number}: ${itemLabel(item)} ready in ${((Date.now() - t0) / 1000).toFixed(1)}s ` +
