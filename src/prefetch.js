@@ -59,6 +59,7 @@ export async function pickPlayable(candidates, item, channel, probeFn = probe, g
   let firstGop = null; // the best-ranked one whose keyframes are close enough
   let wrongLanguage = null; // non-English language, only allowed when strict mode is off
   let englishFallback = null; // best-ranked English release if the wanted language is unavailable
+  let languageHintFallback = null; // untagged audio in a file whose name strongly suggests the wanted language
   let looked = 0;
   for (const cand of candidates.slice(0, MAX_LOOKED_AT)) {
     if (first && (looked++ >= SUBTITLE_LOOKS || !sameTier(cand, first.cand))) break;
@@ -86,7 +87,13 @@ export async function pickPlayable(candidates, item, channel, probeFn = probe, g
         l === 'eng' || l === 'en' || l.startsWith('en')
       );
 
-      if (hasEnglish) {
+      const untaggedAudio = langs.length === 0 || langs.every((l) => l === '?');
+      const wantedGerman = ['de', 'deu', 'ger'].includes(wanted);
+      const germanFilename = /(?:^|[^a-z])(?:folge|deutsch|german|lektion|freundschaft)(?:$|[^a-z])/i.test(cand.label);
+      if (wantedGerman && untaggedAudio && germanFilename) {
+        languageHintFallback ??= prepared;
+        log.info(`channel ${channel.number}: ${itemLabel(item)}: untagged audio, German filename hint (${cand.label.slice(0, 80)})`);
+      } else if (hasEnglish) {
         englishFallback ??= prepared;
         log.info(`channel ${channel.number}: ${itemLabel(item)}: no "${wantLang}" audio track; English fallback available (${cand.label.slice(0, 80)})`);
       } else {
@@ -109,6 +116,10 @@ export async function pickPlayable(candidates, item, channel, probeFn = probe, g
     }
     first ??= prepared;
     if (gop.ok) firstGop ??= prepared;
+  }
+  if (!first && languageHintFallback) {
+    log.warn(`channel ${channel.number}: ${itemLabel(item)}: no confirmed German audio tag; using the best release with a German filename hint`);
+    return languageHintFallback;
   }
   if (!first && englishFallback) {
     log.warn(`channel ${channel.number}: ${itemLabel(item)}: no release with "${channel.options?.audioLanguage || 'eng'}" audio; using English fallback`);
