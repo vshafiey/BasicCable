@@ -60,6 +60,15 @@ test('addonBase strips manifest and stremio scheme', () => {
   assert.equal(addonBase('https://x.example/abc/manifest.json/'), 'https://x.example/abc');
 });
 
+test('German Easynews-style episode filenames rank as German; EN tags are not mistaken for English ISO codes', () => {
+  const list = [
+    s('[TB] Library · BORDURE ✓ EN', 'MacGyver.S06E21.1080p.BluRay.x264-BORDURE.mkv'),
+    s('[Easynews] cached', 'Mac Gyver S06E21 Folge 125 Lektion in Sachen Freundschaft.avi'),
+  ];
+  const ranked = rankStreams(list, { resolution: 1080, options: { audioLanguage: 'deu' } });
+  assert.match(ranked[0].label, /Folge 125/);
+});
+
 test('preferred keywords (e.g. Superfan) win over resolution, then resolution decides among them', () => {
   const list = [
     s('[RD+] T\n1080p', 'The.Office.US.S02E01.1080p.WEB-DL'),
