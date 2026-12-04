@@ -62,7 +62,7 @@ export function yearRange(releaseInfo) {
  * own: { id, names: [normalized names], years: [start, end] | null }
  * known: Map(normalized name -> Set of title ids) of every title the server plays.
  */
-function compactTitle(name) { return String(name || '').replace(/[^\\p{L}\\p{N}]/gu, ''); }
+function compactTitle(name) { return String(name || '').replace(/[^\p{L}\p{N}]/gu, ''); }
 
 export function namesOtherTitle(stream, own, known) {
   const rt = streamReleaseTitle(stream);
