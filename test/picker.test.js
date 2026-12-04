@@ -195,3 +195,29 @@ test('findStreams drops releases that name another title the server plays', asyn
     store.deleteChannel(ch.id);
   }
 });
+
+
+test('a complete empty addon response is cached briefly to avoid repeated lookups', async () => {
+  const http = await import('node:http');
+  const { store } = await import('../src/db.js');
+  const { findStreams } = await import('../src/picker.js');
+  let hits = 0;
+  const server = http.createServer((_req, res) => {
+    hits++;
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ streams: [] }));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  store.saveSettings({ streamAddons: [`${base}/manifest.json`] });
+  const item = { type: 'movie', video_id: 'tt-cache-empty-test' };
+  const channel = { id: 903, resolution: 1080, options: {} };
+  try {
+    assert.deepEqual(await findStreams(item, channel), []);
+    assert.deepEqual(await findStreams(item, channel), []);
+    assert.equal(hits, 1, 'the second request reuses the short-lived empty result');
+  } finally {
+    server.close();
+    store.saveSettings({ streamAddons: [] });
+  }
+});
