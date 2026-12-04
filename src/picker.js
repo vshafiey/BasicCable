@@ -208,12 +208,13 @@ function ownTitle(item) {
 
 const cache = new Map(); // `${channelId}|${video_id}` -> { at, candidates }
 const CACHE_MS = 2 * 3600 * 1000;
+const EMPTY_CACHE_MS = 5 * 60 * 1000; // a title with no usable releases may become cached shortly afterwards
 
 /** Ask every configured stream addon for this item and return ranked candidates. */
 export async function findStreams(item, channel, { fresh = false } = {}) {
   const key = `${channel.id}|${channel.resolution}|${item.video_id}`;
   const hit = cache.get(key);
-  if (!fresh && hit && Date.now() - hit.at < CACHE_MS) return hit.candidates;
+  if (!fresh && hit && Date.now() - hit.at < (hit.candidates.length ? CACHE_MS : EMPTY_CACHE_MS)) return hit.candidates;
 
   const addons = store.getSettings().streamAddons || [];
   if (!addons.length) throw new Error('No stream addons configured. Add your debrid-enabled addon URL in Settings.');
