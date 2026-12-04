@@ -79,6 +79,40 @@ function hdrRank(hdr, opts, avoidDV) {
   return 0;
 }
 
+
+// Language hints only influence discovery order. FFprobe verifies actual audio tracks.
+const LANGUAGE_HINT_GROUPS = [
+  ['deu', 'ger', 'de', 'german', 'deutsch'],
+  ['eng', 'english'],
+  ['fra', 'fre', 'fr', 'french', 'francais', 'français'],
+  ['spa', 'spanish', 'espanol', 'español'],
+  ['ita', 'italian', 'italiano'],
+  ['por', 'portuguese', 'portugues', 'português'],
+  ['rus', 'russian'],
+  ['ara', 'arabic'],
+  ['hun', 'hungarian', 'magyar'],
+  ['hrv', 'croatian', 'hrvatski'],
+  ['pol', 'polish', 'polski'],
+  ['nld', 'dut', 'dutch', 'nederlands'],
+  ['ces', 'cze', 'czech', 'cestina', 'čeština'],
+  ['slk', 'slo', 'slovak', 'slovakian'],
+  ['tur', 'turkish', 'türkçe'],
+  ['jpn', 'japanese'],
+  ['kor', 'korean'],
+  ['zho', 'chi', 'chinese']
+];
+
+function languageHintRank(text, language) {
+  const want = String(language || 'eng').trim().toLowerCase();
+  const group = LANGUAGE_HINT_GROUPS.find((aliases) => aliases.includes(want));
+  const aliases = group || [want];
+  const escaped = aliases.map((a) =>
+    a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  ).join('|');
+  const pattern = new RegExp(`(?:^|[^a-z0-9])(?:${escaped})(?![a-z0-9])`, 'i');
+  return pattern.test(text) ? 0 : 1;
+}
+
 /**
  * Rank playable debrid streams for a channel. Returns candidates best-first.
  * `prefer` lists words (e.g. "Superfan") that put a release ahead of everything else, resolution included;
@@ -118,7 +152,7 @@ export function rankStreams(streams, channel, prefer = [], block = []) {
       addon: s._addon,
       preferred: isPreferred,
       hdr,
-      score: [isPreferred ? 0 : 1, rank, hdrRank(hdr, opts, avoidDV), avoidDV && dv ? 1 : 0, CACHED.test(text) ? 0 : 1, i],
+      score: [languageHintRank(text, opts.audioLanguage || 'eng'), isPreferred ? 0 : 1, rank, hdrRank(hdr, opts, avoidDV), avoidDV && dv ? 1 : 0, CACHED.test(text) ? 0 : 1, i],
     });
   });
   out.sort((a, b) => {

@@ -60,3 +60,66 @@ export function probe(url, headers) {
     });
   });
 }
+
+/**
+ * Longest stretch without a keyframe in a packet listing ("pts_time,dts_time,flags" per line, as ffprobe's csv
+ * writer prints it; "K" in the flags marks a keyframe). Seconds, or null when there is nothing to measure.
+ * The tail after the last keyframe counts too: a keyframe that hasn't come yet is already a long gap.
+ */
+export function gapFromPackets(csv) {
+  const keys = [];
+  let first = Infinity, last = -Infinity;
+  for (const line of String(csv ?? '').split('\n')) {
+    const [pts, dts, flags = ''] = line.trim().split(',');
+    const t = Number(/^-?\d/.test(pts) ? pts : dts);
+    if (!Number.isFinite(t)) continue;
+    first = Math.min(first, t);
+    last = Math.max(last, t);
+    if (flags.includes('K')) keys.push(t);
+  }
+  if (!Number.isFinite(last) || last <= first) return null;
+  if (!keys.length) return last - first;
+  keys.sort((a, b) => a - b);
+  let gap = last - keys[keys.length - 1];
+  for (let i = 1; i < keys.length; i++) gap = Math.max(gap, keys[i] - keys[i - 1]);
+  return gap;
+}
+
+/**
+ * How far apart the video's keyframes are, sampled over `seconds` of the file starting `from` seconds in.
+ * Reads packet headers only (nothing is decoded). Null when it can't be told (then nothing is held against it).
+ */
+export function keyframeGap(url, headers, { from = 0, seconds = 60 } = {}) {
+  return new Promise((resolve) => {
+    const args = ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'packet=pts_time,dts_time,flags', '-of', 'csv=p=0',
+      '-read_intervals', `${Math.round(from)}%+${Math.round(seconds)}`, '-rw_timeout', '20000000', ...headerArgs(headers), url];
+    execFile(config.ffprobe, args, { timeout: 45000, maxBuffer: 32 * 1024 * 1024 }, (err, stdout) => {
+      if (err) return resolve(null);
+      resolve(gapFromPackets(stdout));
+    });
+  });
+}
+
+/** Normalize common language names, ISO codes and German flag to one language code. */
+export function normalizeAudioLanguage(language, title = '') {
+  const value = `${language || ''} ${title || ''}`.toLowerCase();
+  if (/🇩🇪|(?:^|[^a-z])(?:deu|ger|de|german|deutsch)(?:$|[^a-z])/.test(value)) return 'deu';
+  if (!language || language.toLowerCase() === 'und') return '?';
+  return language.toLowerCase();
+}
+
+/** Languages of a file's audio tracks, normalized to language codes. */
+export function audioLanguages(audio) {
+  return (audio || []).map((s) =>
+    normalizeAudioLanguage(s.tags?.language, s.tags?.title)
+  );
+}
+
+/** Does the file have an audio track in the requested language? */
+export function hasAudioLanguage(audio, lang) {
+  if (!audio?.length) return true;
+  const want = normalizeAudioLanguage(lang);
+  return audioLanguages(audio).some((l) =>
+    l === '?' || l === want || l.startsWith(want.slice(0, 2))
+  );
+}

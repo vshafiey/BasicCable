@@ -32,6 +32,8 @@ const EARLY_FAIL_SECONDS = 15; // ffmpeg dying before producing this much video 
 // A copied (not re-encoded) video can only be cut at its keyframes. Most files have one every 10s or less; some
 // rips go 30s+ without one, and segments that long make players stall. Past this, the video gets re-encoded.
 const LONG_SEGMENT_SECONDS = 12;
+// SPARSE_KEYFRAMES=copy: never re-encode because of far-apart keyframes; long segments are played as they are.
+const COPY_SPARSE = /^(copy|1|true|yes)$/i.test(process.env.SPARSE_KEYFRAMES || '');
 const LAG_WARN_SECONDS = 2; // this far behind real time, players are eating into their cushion: say so
 const LAG_LOG_MS = 60000; // and repeat it this often while it lasts
 const LAG_RATE_MS = 30000; // the production speed in those warnings is measured over about this long
@@ -88,10 +90,16 @@ const slateFont = FONT_CANDIDATES.find((f) => { try { return fs.statSync(f).isFi
 
 function pickAudio(audio, lang) {
   if (!audio.length) return null;
-  const want = (lang || 'eng').toLowerCase();
+  const normalize = (language, title = '') => {
+    const value = `${language || ''} ${title || ''}`.toLowerCase();
+    if (/🇩🇪|(?:^|[^a-z])(?:deu|ger|de|german|deutsch)(?:$|[^a-z])/.test(value)) return 'deu';
+    if (!language || language.toLowerCase() === 'und') return '?';
+    return language.toLowerCase();
+  };
+  const want = normalize(lang);
   const matches = (s) => {
-    const l = (s.tags?.language || '').toLowerCase();
-    return l === want || l.startsWith(want.slice(0, 2));
+    const l = normalize(s.tags?.language, s.tags?.title);
+    return l === want || l === '?' || l.startsWith(want.slice(0, 2));
   };
   const commentary = (s) => /comment/i.test(s.tags?.title || '');
   const byLang = audio.filter(matches);
@@ -376,7 +384,7 @@ export class ChannelRunner {
       let produced;
       try {
         produced = await this.runFfmpeg(this.mainArgs(cand, info, channel, startAt, runLimit, subs, { transcode, burst, overlay }),
-          { vtt: subs?.delivery === 'vtt', maxSegment: copying ? LONG_SEGMENT_SECONDS : 0,
+          { vtt: subs?.delivery === 'vtt', maxSegment: copying && !COPY_SPARSE ? LONG_SEGMENT_SECONDS : 0,
             mode: `${copying ? 'copying' : 're-encoding'} the video${subs?.delivery === 'vtt' ? `, subtitles ${ownSubs ? 'on their own connection' : 'in the same read'}` : ''}` });
       } finally {
         clearInterval(saver);

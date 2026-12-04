@@ -4,7 +4,7 @@
 import { store } from './db.js';
 import { log } from './config.js';
 import { findStreams, forgetStream } from './picker.js';
-import { probe } from './probe.js';
+import { probe, keyframeGap, hasAudioLanguage, audioLanguages } from './probe.js';
 import { subtitlePlan, isEnglish } from './subtitles.js';
 import { extendItem, replaceItem, retimeFrom, markUnplayable, isUnplayable, maxItemLength, itemLabel, contentMinutes } from './scheduler.js';
 import { breakAllowance } from './commercials.js';
@@ -15,7 +15,17 @@ import { fileNameOf, coveredEpisodes, recordFile, fileFact } from './lengths.js'
 const READY_MS = 2 * 3600 * 1000; // debrid links stay valid for hours; re-check after this
 const RETRY_MS = 5 * 60 * 1000; // after finding nothing playable, wait before asking the addons again
 const FIT_TOLERANCE_MS = 5000; // guide slots within this of the real length are left alone
-const SUBTITLE_LOOKS = 2; // more releases probed when the first one has no English subtitles
+const SUBTITLE_LOOKS = 2; // more releases probed when the first one has no English subtitles (or sparse keyframes)
+// Prefer releases whose keyframes are at most this many seconds apart (0 = don't check). Copied video can only be
+// cut at keyframes, so a release with sparser ones makes long segments. Playout's own limit is 12s.
+const KEYFRAME_MAX_GAP = Number(process.env.KEYFRAME_MAX_GAP) || 0;
+// Files at disc-like bit rates (remuxes) have short GOPs by spec; sampling them would mean reading a lot of data.
+const KEYFRAME_SKIP_BITRATE = 20e6;
+// A release whose name promises the language (".RUS.ENG.") but whose file has no audio track in it is skipped.
+// With AUDIO_LANGUAGE_STRICT=1 an item with no such release at all counts as unplayable (another episode takes
+// its place); otherwise the best of the wrong-language releases still plays, as before.
+const AUDIO_STRICT = /^(1|true|yes)$/i.test(process.env.AUDIO_LANGUAGE_STRICT || '');
+const MAX_LOOKED_AT = Number(process.env.RELEASES_TO_CHECK) || 5; // releases probed per item at most
 
 // Releases the ranking puts on a par: same preferred words, resolution, HDR and debrid-cached flag (only the
 // addon's order differs). An uncached release is never probed just for its subtitles: that can start a download.
@@ -30,15 +40,27 @@ function fresh(entry) {
   return entry && Date.now() - entry.at < (entry.failed ? RETRY_MS : READY_MS);
 }
 
+/** { ok, gap }: are this release's keyframes close enough to copy? Unknown counts as fine. */
+async function keyframeCheck(cand, info, gapFn) {
+  if (!KEYFRAME_MAX_GAP || info.bitrate > KEYFRAME_SKIP_BITRATE) return { ok: true };
+  const gap = await gapFn(cand.url, cand.headers, { from: info.duration > 600 ? 120 : 0 });
+  return gap == null ? { ok: true } : { ok: gap <= KEYFRAME_MAX_GAP, gap };
+}
+
 /**
- * The first candidate that probes, unless it has no English subtitles: then look a little further among
- * equally ranked releases for one that does, and keep the first if none has. Null when none plays.
+ * The first candidate that probes, unless it has no English subtitles or its keyframes are too far apart:
+ * then look a little further among equally ranked releases for one that has both. If none does, a release with
+ * close keyframes wins over one with subtitles; if none has those either, the best-ranked one is kept as it is.
+ * Null when none plays.
  */
-export async function pickPlayable(candidates, item, channel, probeFn = probe) {
+export async function pickPlayable(candidates, item, channel, probeFn = probe, gapFn = keyframeGap) {
   const subs = channel.options?.subtitles || 'auto';
-  let first = null;
+  let first = null; // the best-ranked release that plays
+  let firstGop = null; // the best-ranked one whose keyframes are close enough
+  let wrongLanguage = null; // non-English language, only allowed when strict mode is off
+  let englishFallback = null; // best-ranked English release if the wanted language is unavailable
   let looked = 0;
-  for (const cand of candidates.slice(0, 5)) {
+  for (const cand of candidates.slice(0, MAX_LOOKED_AT)) {
     if (first && (looked++ >= SUBTITLE_LOOKS || !sameTier(cand, first.cand))) break;
     const info = await probeFn(cand.url, cand.headers);
     if (!info) {
@@ -52,16 +74,57 @@ export async function pickPlayable(candidates, item, channel, probeFn = probe) {
       continue;
     }
     const prepared = { at: Date.now(), cand, info };
-    // Only a track tagged English counts: an unlabelled one in, say, a Russian release is likely Russian.
-    const plan = subs !== 'off' && subtitlePlan(info.subtitles, subs);
-    if (subs !== 'off' && !(plan && isEnglish(plan.stream))) {
-      first ??= prepared;
+    const wantLang = channel.options?.audioLanguage || 'eng';
+    const langs = audioLanguages(info.audio);
+    const wanted = String(wantLang).toLowerCase();
+    const hasWanted = langs.some((l) =>
+      l !== '?' && (l === wanted || l.startsWith(wanted.slice(0, 2)))
+    );
+
+    if (!hasWanted) {
+      const hasEnglish = langs.some((l) =>
+        l === 'eng' || l === 'en' || l.startsWith('en')
+      );
+
+      if (hasEnglish) {
+        englishFallback ??= prepared;
+        log.info(`channel ${channel.number}: ${itemLabel(item)}: no "${wantLang}" audio track; English fallback available (${cand.label.slice(0, 80)})`);
+      } else {
+        log.info(`channel ${channel.number}: ${itemLabel(item)}: no "${wantLang}" or English audio track, only ${langs.join('/')}; trying next (${cand.label.slice(0, 80)})`);
+        wrongLanguage ??= prepared;
+      }
       continue;
     }
-    if (first) log.info(`channel ${channel.number}: ${itemLabel(item)}: using a release with subtitles (${cand.label.slice(0, 80)})`);
-    return prepared;
+    // Only a track tagged English counts: an unlabelled one in, say, a Russian release is likely Russian.
+    const plan = subs !== 'off' && subtitlePlan(info.subtitles, subs);
+    const hasSubs = subs === 'off' || !!(plan && isEnglish(plan.stream));
+    const gop = await keyframeCheck(cand, info, gapFn);
+    if (!gop.ok) {
+      info.sparseKeyframes = Math.round(gop.gap);
+      log.info(`channel ${channel.number}: ${itemLabel(item)}: keyframes up to ${info.sparseKeyframes}s apart (${cand.label.slice(0, 80)})`);
+    }
+    if (hasSubs && gop.ok) {
+      if (first) log.info(`channel ${channel.number}: ${itemLabel(item)}: using a release with ${subs === 'off' ? 'closer keyframes' : 'subtitles and close keyframes'} (${cand.label.slice(0, 80)})`);
+      return prepared;
+    }
+    first ??= prepared;
+    if (gop.ok) firstGop ??= prepared;
   }
-  return first;
+  if (!first && englishFallback) {
+    log.warn(`channel ${channel.number}: ${itemLabel(item)}: no release with "${channel.options?.audioLanguage || 'eng'}" audio; using English fallback`);
+    return englishFallback;
+  }
+  if (!first && wrongLanguage && !AUDIO_STRICT) {
+    log.warn(`channel ${channel.number}: ${itemLabel(item)}: no release with the wanted audio language; playing the best one anyway`);
+    return wrongLanguage;
+  }
+  const pick = firstGop ?? first;
+  if (pick?.info.sparseKeyframes) {
+    log.info(`channel ${channel.number}: ${itemLabel(item)}: no release with keyframes within ${KEYFRAME_MAX_GAP}s; keeping ${pick.cand.label.slice(0, 80)}`);
+  } else if (pick && pick !== first) {
+    log.info(`channel ${channel.number}: ${itemLabel(item)}: using a release with close keyframes (${pick.cand.label.slice(0, 80)})`);
+  }
+  return pick;
 }
 
 /**

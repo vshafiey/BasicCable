@@ -11,7 +11,7 @@ const YEAR = /^(19\d{2}|20\d{2})$/;
 export function normalizeTitle(s) {
   return String(s).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
     .replace(/&/g, ' and ').replace(/['’`]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
-    .replace(/^the /, '');
+    .replace(/^(?:the|das) /, '');
 }
 
 /** The title (and year, when it carries one) at the start of a release or file name, or null. */
@@ -65,12 +65,30 @@ export function yearRange(releaseInfo) {
 export function namesOtherTitle(stream, own, known) {
   const rt = streamReleaseTitle(stream);
   if (!rt) return false;
+
   const ids = known.get(rt.name);
   const elsewhere = !!ids && [...ids].some((id) => id !== own.id);
+
+  // Same name as ours. A namesake can still be told apart by the year.
   if (own.names.includes(rt.name)) {
-    // Same name as ours. A namesake ("Doctor Who" 2005 and 2023) can still be told apart by the year.
     if (!elsewhere || rt.year == null || !own.years) return false;
     return rt.year < own.years[0] - 1 || rt.year > own.years[1];
   }
-  return elsewhere;
+
+  // A known different title is always rejected.
+  if (elsewhere) return true;
+
+  // Also reject clearly unrelated release titles, even if they are not
+  // present in the server's known-title database.
+  // Allow either title to contain the other, since EPG titles may include
+  // season/episode and episode-name suffixes.
+  const matchesOwn = own.names.some((name) =>
+    name && (
+      rt.name === name ||
+      rt.name.startsWith(name + ' ') ||
+      name.startsWith(rt.name + ' ')
+    )
+  );
+
+  return !matchesOwn;
 }
