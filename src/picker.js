@@ -206,7 +206,8 @@ function knownTitles() {
 function ownTitle(item) {
   const id = item.meta_id || String(item.video_id).split(':')[0];
   const meta = cachedMeta(item.type, id);
-  const names = [...new Set([item.title, meta?.name].filter(Boolean).map(normalizeTitle).filter(Boolean))];
+  const seriesTitle = String(item.title || '').replace(/\\s+(?:S\\d{1,2}E\\d{1,3}|\\d{1,2}x\\d{2,3})\\b[\\s\\S]*$/i, '');
+  const names = [...new Set([seriesTitle, item.title, meta?.name].filter(Boolean).map(normalizeTitle).filter(Boolean))];
   return { id, names, years: yearRange(meta?.releaseInfo) };
 }
 
