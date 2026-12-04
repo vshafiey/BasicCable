@@ -75,4 +75,7 @@ test('namesOtherTitle: the 2003 Clone Wars and The Clone Wars are told apart', (
   assert.equal(namesOtherTitle(file('Doctor.Who.2023.S01E08.1080p.mkv'), who2005, known), true);
   assert.equal(namesOtherTitle(file('Doctor.Who.2005.S10E01.1080p.mkv'), who2005, known), false);
   assert.equal(namesOtherTitle(file('Doctor.Who.S10E01.1080p.mkv'), who2005, known), false);
+  // EPG titles may include the episode number and localized episode title; the series name must remain matchable.
+  assert.equal(namesOtherTitle(file('Mac Gyver S06E21 Folge 125 Lektion in Sachen Freundschaft.avi'),
+    { id: 'tt0088559', names: ['macgyver'], years: [1985, 1992] }, new Map()), false);
 });
