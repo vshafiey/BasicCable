@@ -83,7 +83,7 @@ function hdrRank(hdr, opts, avoidDV) {
 // Language hints only influence discovery order. FFprobe verifies actual audio tracks.
 const LANGUAGE_HINT_GROUPS = [
   ['deu', 'ger', 'de', 'german', 'deutsch'],
-  ['eng', 'english'],
+  ['eng', 'en', 'english'],
   ['fra', 'fre', 'fr', 'french', 'francais', 'français'],
   ['spa', 'spanish', 'espanol', 'español'],
   ['ita', 'italian', 'italiano'],
@@ -110,7 +110,11 @@ function languageHintRank(text, language) {
     a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   ).join('|');
   const pattern = new RegExp(`(?:^|[^a-z0-9])(?:${escaped})(?![a-z0-9])`, 'i');
-  return pattern.test(text) ? 0 : 1;
+  if (pattern.test(text)) return 0;
+  // Easynews and scene filenames often use a localized episode title instead of an ISO language tag.
+  // These distinctive German words are discovery hints; ffprobe remains the authority on audio tracks.
+  if (aliases.includes('deu') && /(?:^|[^a-z])(?:folge|deutsch|german|lektion|freundschaft)(?:$|[^a-z])/i.test(text)) return 0;
+  return 1;
 }
 
 /**
@@ -202,18 +206,20 @@ function knownTitles() {
 function ownTitle(item) {
   const id = item.meta_id || String(item.video_id).split(':')[0];
   const meta = cachedMeta(item.type, id);
-  const names = [...new Set([item.title, meta?.name].filter(Boolean).map(normalizeTitle).filter(Boolean))];
+  const seriesTitle = String(item.title || '').replace(/\s+(?:S\d{1,2}E\d{1,3}|\d{1,2}x\d{2,3})\b[\s\S]*$/i, '');
+  const names = [...new Set([seriesTitle, item.title, meta?.name].filter(Boolean).map(normalizeTitle).filter(Boolean))];
   return { id, names, years: yearRange(meta?.releaseInfo) };
 }
 
 const cache = new Map(); // `${channelId}|${video_id}` -> { at, candidates }
 const CACHE_MS = 2 * 3600 * 1000;
+const EMPTY_CACHE_MS = 5 * 60 * 1000; // a title with no usable releases may become cached shortly afterwards
 
 /** Ask every configured stream addon for this item and return ranked candidates. */
 export async function findStreams(item, channel, { fresh = false } = {}) {
   const key = `${channel.id}|${channel.resolution}|${item.video_id}`;
   const hit = cache.get(key);
-  if (!fresh && hit && Date.now() - hit.at < CACHE_MS) return hit.candidates;
+  if (!fresh && hit && Date.now() - hit.at < (hit.candidates.length ? CACHE_MS : EMPTY_CACHE_MS)) return hit.candidates;
 
   const addons = store.getSettings().streamAddons || [];
   if (!addons.length) throw new Error('No stream addons configured. Add your debrid-enabled addon URL in Settings.');

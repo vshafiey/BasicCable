@@ -67,3 +67,19 @@ test('releases that fail to probe are skipped as before', async () => {
   assert.equal(got.cand.url, 'b');
   assert.equal(await pickPlayable([cand('x', [1, 0, 0, 0, 0, 0])], item, channel, p.fn), null);
 });
+
+
+test('a German Easynews filename can beat an explicitly English file when audio tags are missing', async () => {
+  const german = cand('german', [0, 0, 0, 0, 0, 0]);
+  german.label = 'Mac Gyver S06E21 Folge 125 Lektion in Sachen Freundschaft.avi';
+  const englishFile = cand('english', [1, 0, 0, 0, 0, 1]);
+  englishFile.label = 'MacGyver S06E21 1080p BluRay EN';
+  const probeFn = async (url) => ({
+    duration: 1700,
+    subtitles: [],
+    audio: url === 'german' ? [{ tags: { language: 'und' } }] : [{ tags: { language: 'eng' } }],
+  });
+  const got = await pickPlayable([german, englishFile], item,
+    { ...channel, options: { audioLanguage: 'deu', subtitles: 'off' } }, probeFn);
+  assert.equal(got.cand.url, 'german');
+});

@@ -62,15 +62,19 @@ export function yearRange(releaseInfo) {
  * own: { id, names: [normalized names], years: [start, end] | null }
  * known: Map(normalized name -> Set of title ids) of every title the server plays.
  */
+function compactTitle(name) { return String(name || '').replace(/[^\p{L}\p{N}]/gu, ''); }
+
 export function namesOtherTitle(stream, own, known) {
   const rt = streamReleaseTitle(stream);
   if (!rt) return false;
 
-  const ids = known.get(rt.name);
-  const elsewhere = !!ids && [...ids].some((id) => id !== own.id);
+  // Some catalogs write MacGyver while release sites write Mac Gyver.
+  const compact = compactTitle(rt.name);
+  const ids = [...known.entries()].filter(([name]) => compactTitle(name) === compact).flatMap(([, set]) => [...set]);
+  const elsewhere = ids.some((id) => id !== own.id);
 
   // Same name as ours. A namesake can still be told apart by the year.
-  if (own.names.includes(rt.name)) {
+  if (own.names.some((name) => compactTitle(name) === compact)) {
     if (!elsewhere || rt.year == null || !own.years) return false;
     return rt.year < own.years[0] - 1 || rt.year > own.years[1];
   }
@@ -84,6 +88,7 @@ export function namesOtherTitle(stream, own, known) {
   // season/episode and episode-name suffixes.
   const matchesOwn = own.names.some((name) =>
     name && (
+      compactTitle(rt.name) === compactTitle(name) ||
       rt.name === name ||
       rt.name.startsWith(name + ' ') ||
       name.startsWith(rt.name + ' ')
