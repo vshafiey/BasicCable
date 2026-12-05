@@ -128,3 +128,23 @@ test('a channel falling behind real time is logged once a minute, with its speed
   assert.match(told.at(-1), /channel 4: back ahead of real time after 61s/);
   assert.equal(r.lag, null);
 });
+
+
+test('German channels prefer German audio, fall back only to English, and never choose Russian', async () => {
+  const { pickAudio } = await import('../src/playout.js');
+  const tracks = [
+    { tags: { language: 'rus' }, disposition: { default: true } },
+    { tags: { language: 'eng' } },
+  ];
+  assert.equal(pickAudio(tracks, 'deu'), 1, 'English is the permitted fallback, not the default Russian track');
+
+  const withGerman = [
+    { tags: { language: 'eng' }, disposition: { default: true } },
+    { tags: { language: 'rus' } },
+    { tags: { language: 'deu' } },
+  ];
+  assert.equal(pickAudio(withGerman, 'deu'), 2, 'German wins even when English is marked default');
+
+  assert.equal(pickAudio([{ tags: { language: 'rus' } }], 'deu'), null,
+    'an unrelated language is not selected when neither German nor English exists');
+});
