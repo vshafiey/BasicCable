@@ -88,24 +88,30 @@ const FONT_CANDIDATES = [
 ].filter(Boolean);
 const slateFont = FONT_CANDIDATES.find((f) => { try { return fs.statSync(f).isFile(); } catch { return false; } });
 
-function pickAudio(audio, lang) {
-  if (!audio.length) return null;
+export function pickAudio(audio, lang) {
+  if (!audio?.length) return null;
+
   const normalize = (language, title = '') => {
     const value = `${language || ''} ${title || ''}`.toLowerCase();
     if (/🇩🇪|(?:^|[^a-z])(?:deu|ger|de|german|deutsch)(?:$|[^a-z])/.test(value)) return 'deu';
+    if (/^(eng|en)(?:$|[-_])/.test(language || '')) return 'eng';
     if (!language || language.toLowerCase() === 'und') return '?';
     return language.toLowerCase();
   };
+
   const want = normalize(lang);
-  const matches = (s) => {
-    const l = normalize(s.tags?.language, s.tags?.title);
-    return l === want || l === '?' || l.startsWith(want.slice(0, 2));
-  };
   const commentary = (s) => /comment/i.test(s.tags?.title || '');
-  const byLang = audio.filter(matches);
-  const pool = byLang.length ? byLang : audio;
-  const chosen = pool.find((s) => !commentary(s) && s.disposition?.default) || pool.find((s) => !commentary(s)) || pool[0];
-  return audio.indexOf(chosen);
+  const usable = audio.filter((s) => !commentary(s));
+  const matches = (s, language) => normalize(s.tags?.language, s.tags?.title) === language;
+  const choose = (language) => {
+    const matchesLanguage = usable.filter((s) => matches(s, language));
+    return matchesLanguage.find((s) => s.disposition?.default) || matchesLanguage[0] || null;
+  };
+
+  // Prefer the channel language. For German channels, English is the only fallback.
+  // Never fall back to an unknown or unrelated language such as Russian.
+  const chosen = choose(want) || (want === 'deu' ? choose('eng') : null);
+  return chosen ? audio.indexOf(chosen) : null;
 }
 
 // ---------------------------------------------------------------------------
