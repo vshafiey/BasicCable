@@ -364,7 +364,8 @@ async function tick() {
         // (after the usual spacing), so a run of bad episodes is skipped in one pass.
         let id = listed.id;
         let followingFallback = false;
-        for (let tries = 0; id && tries < 6; tries++) {
+        const visited = new Set(); // video IDs already checked in this replacement chain
+        while (id) {
           const hit = ready.get(keyOf(listed, channel));
           if (fresh(hit) && tries === 0) {
             // Already prepared, usually by a viewer's runner warming up what comes next: fit the guide to it all
@@ -382,6 +383,13 @@ async function tick() {
           // While we waited, a viewer may have prepared it, or the guide may have been replanned.
           const item = store.get('SELECT * FROM epg WHERE id = ?', id);
           if (!item || item.end <= Date.now() || fresh(ready.get(keyOf(item, channel)))) break;
+          // Never revisit the same title in this chain. The scheduler marks failed titles unplayable,
+          // so this set is also a guard against a replacement cycle without an arbitrary retry limit.
+          if (visited.has(item.video_id)) {
+            log.warn(`prefetch: channel ${channel.number}: replacement chain returned to an already checked title; stopping`);
+            break;
+          }
+          visited.add(item.video_id);
           // Drifted inside the no-repeat window since it was planned? Swap it before getting its stream.
           const swapped = await avoidRepeat(item, channel);
           if (swapped) { id = swapped.id; continue; }
