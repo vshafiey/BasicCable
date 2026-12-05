@@ -35,7 +35,7 @@ const DISTINCTIVE_GERMAN_WORDS = new Set([
 
 /** True when a filename contains enough German-language evidence to hint at German audio. */
 export function hasGermanLanguageHint(text) {
-  const words = String(text || '').toLocaleLowerCase('de').match(/[\\p{L}]+/gu) || [];
+  const words = String(text || '').toLocaleLowerCase('de').match(/[\p{L}]+/gu) || [];
   const matches = new Set(words.filter((word) => GERMAN_WORDS.has(word)));
   const distinctive = words.some((word) =>
     DISTINCTIVE_GERMAN_WORDS.has(word) || /[äöüß]/i.test(word)
