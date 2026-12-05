@@ -1,7 +1,7 @@
 import { store } from './db.js';
 import { log } from './config.js';
 import { fetchJson, cachedMeta } from './metadata.js';
-import { normalizeTitle, namesOtherTitle, yearRange } from './titlematch.js';
+import { normalizeTitle, namesOtherTitle, yearRange, hasGermanLanguageHint } from './titlematch.js';
 import { broadcastId } from './seasons.js';
 
 export const RESOLUTIONS = [2160, 1440, 1080, 720, 576, 480];
@@ -113,7 +113,7 @@ function languageHintRank(text, language) {
   if (pattern.test(text)) return 0;
   // Easynews and scene filenames often use a localized episode title instead of an ISO language tag.
   // These distinctive German words are discovery hints; ffprobe remains the authority on audio tracks.
-  if (aliases.includes('deu') && /(?:^|[^a-z])(?:folge|deutsch|german|lektion|freundschaft)(?:$|[^a-z])/i.test(text)) return 0;
+  if (aliases.includes('deu') && hasGermanLanguageHint(text)) return 0;
   return 1;
 }
 

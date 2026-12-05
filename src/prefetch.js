@@ -4,6 +4,7 @@
 import { store } from './db.js';
 import { log } from './config.js';
 import { findStreams, forgetStream } from './picker.js';
+import { hasGermanLanguageHint } from './titlematch.js';
 import { probe, keyframeGap, hasAudioLanguage, audioLanguages } from './probe.js';
 import { subtitlePlan, isEnglish } from './subtitles.js';
 import { extendItem, replaceItem, retimeFrom, markUnplayable, isUnplayable, maxItemLength, itemLabel, contentMinutes } from './scheduler.js';
@@ -89,7 +90,7 @@ export async function pickPlayable(candidates, item, channel, probeFn = probe, g
 
       const untaggedAudio = langs.length === 0 || langs.every((l) => l === '?');
       const wantedGerman = ['de', 'deu', 'ger'].includes(wanted);
-      const germanFilename = /(?:^|[^a-z])(?:folge|deutsch|german|lektion|freundschaft)(?:$|[^a-z])/i.test(cand.label);
+      const germanFilename = hasGermanLanguageHint(cand.label);
       if (wantedGerman && untaggedAudio && germanFilename) {
         languageHintFallback ??= prepared;
         log.info(`channel ${channel.number}: ${itemLabel(item)}: untagged audio, German filename hint (${cand.label.slice(0, 80)})`);
