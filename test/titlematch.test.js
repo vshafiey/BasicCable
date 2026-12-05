@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'st-titles-'));
-const { normalizeTitle, parseReleaseTitle, streamReleaseTitle, yearRange, namesOtherTitle } = await import('../src/titlematch.js');
+const { normalizeTitle, parseReleaseTitle, streamReleaseTitle, yearRange, namesOtherTitle, hasGermanLanguageHint } = await import('../src/titlematch.js');
 
 test('parseReleaseTitle reads the title (and year) off release and file names', () => {
   const t = (s) => { const r = parseReleaseTitle(s); return r && `${r.name}|${r.year ?? ''}`; };
@@ -30,6 +30,13 @@ test('parseReleaseTitle reads the title (and year) off release and file names', 
   assert.equal(normalizeTitle('The Office'), 'office');
   assert.equal(namesOtherTitle({ title: 'Mac Gyver S06E21 Folge 125 Lektion in Sachen Freundschaft.avi' },
     { id: 'tt0088559', names: ['macgyver'], years: [1985, 1992] }, new Map()), false);
+});
+
+test('German filename hints recognize localized episode titles without explicit language tags', () => {
+  assert.equal(hasGermanLanguageHint('Biker mice from Mars S01E03 Ein Stinker macht Terror Teil 2.mkv'), true);
+  assert.equal(hasGermanLanguageHint('MacGyver S06E21 Folge 125 Lektion in Sachen Freundschaft.avi'), true);
+  assert.equal(hasGermanLanguageHint('Biker.Mice.from.Mars.S01E03.The.Reeking.Reign.Of.The.Head.Cheese.Part.2.mkv'), false);
+  assert.equal(hasGermanLanguageHint('The Office S02E01 A Night Out.mkv'), false);
 });
 
 test('streamReleaseTitle prefers the file name, then a file line, then the torrent name', () => {
