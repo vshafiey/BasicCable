@@ -367,7 +367,7 @@ async function tick() {
         const visited = new Set(); // video IDs already checked in this replacement chain
         while (id) {
           const hit = ready.get(keyOf(listed, channel));
-          if (fresh(hit) && tries === 0) {
+          if (fresh(hit) && visited.size === 0) {
             // Already prepared, usually by a viewer's runner warming up what comes next: fit the guide to it all
             // the same, once, so watched channels learn lengths and spot combined files ahead of air too.
             if (!hit.failed && !hit.fitted) {
