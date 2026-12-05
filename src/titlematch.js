@@ -14,6 +14,35 @@ export function normalizeTitle(s) {
     .replace(/^(?:the|das) /, '');
 }
 
+// A release may use a localized episode title without an ISO language tag. Require multiple German
+// markers, including at least one fairly distinctive word, to avoid treating an English title as German.
+const GERMAN_WORDS = new Set([
+  'ein', 'eine', 'einer', 'eines', 'einem', 'einen',
+  'der', 'die', 'das', 'den', 'dem', 'des', 'und', 'ist', 'sind', 'war', 'waren',
+  'wird', 'werden', 'mit', 'für', 'von', 'zu', 'zum', 'zur', 'im', 'am', 'an',
+  'auf', 'aus', 'bei', 'nach', 'vor', 'über', 'unter', 'durch', 'nicht', 'kein',
+  'keine', 'keinen', 'keinem', 'keiner', 'aber', 'auch', 'nur', 'noch', 'schon',
+  'haben', 'hat', 'kann', 'muss', 'macht', 'machen', 'geht', 'kommt', 'sagt',
+  'teil', 'folge', 'freundschaft', 'lektion', 'stinker', 'mädchen', 'straße',
+  'sucht', 'rettet', 'jagt', 'abenteuer', 'gewinnt', 'verloren', 'geheimnis',
+  'liebe', 'kleine', 'große'
+]);
+const DISTINCTIVE_GERMAN_WORDS = new Set([
+  'macht', 'teil', 'folge', 'freundschaft', 'lektion', 'stinker', 'mädchen',
+  'straße', 'sucht', 'rettet', 'jagt', 'abenteuer', 'gewinnt', 'verloren',
+  'geheimnis', 'liebe', 'kleine', 'große'
+]);
+
+/** True when a filename contains enough German-language evidence to hint at German audio. */
+export function hasGermanLanguageHint(text) {
+  const words = String(text || '').toLocaleLowerCase('de').match(/[\\p{L}]+/gu) || [];
+  const matches = new Set(words.filter((word) => GERMAN_WORDS.has(word)));
+  const distinctive = words.some((word) =>
+    DISTINCTIVE_GERMAN_WORDS.has(word) || /[äöüß]/i.test(word)
+  );
+  return matches.size >= 2 && distinctive;
+}
+
 /** The title (and year, when it carries one) at the start of a release or file name, or null. */
 export function parseReleaseTitle(text) {
   const clean = String(text).trim().replace(VIDEO_EXT, '')
