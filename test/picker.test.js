@@ -69,6 +69,15 @@ test('German Easynews-style episode filenames rank as German; EN tags are not mi
   assert.match(ranked[0].label, /Folge 125/);
 });
 
+test('German localized episode-title filenames rank ahead of English releases without language tags', () => {
+  const list = [
+    s('[Easynews] cached', 'Biker mice from Mars S01E03 Ein Stinker macht Terror Teil 2.mkv'),
+    s('[Easynews] cached', 'Biker.Mice.from.Mars.S01E03.The.Reeking.Reign.Of.The.Head.Cheese.Part.2.mkv'),
+  ];
+  const ranked = rankStreams(list, { resolution: 1080, options: { audioLanguage: 'deu' } });
+  assert.match(ranked[0].label, /Ein Stinker macht Terror/);
+});
+
 test('preferred keywords (e.g. Superfan) win over resolution, then resolution decides among them', () => {
   const list = [
     s('[RD+] T\n1080p', 'The.Office.US.S02E01.1080p.WEB-DL'),
