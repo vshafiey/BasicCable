@@ -130,6 +130,15 @@ test('a channel falling behind real time is logged once a minute, with its speed
 });
 
 
+test('English channels fall back to German audio when English is unavailable', async () => {
+  const { pickAudio } = await import('../src/playout.js');
+  const tracks = [
+    { tags: { language: 'deu' }, disposition: { default: true } },
+    { tags: { language: 'rus' }, disposition: {} },
+  ];
+  assert.equal(pickAudio(tracks, 'eng'), 0, 'German is the permitted fallback, not Russian');
+});
+
 test('German channels prefer German audio, fall back only to English, and never choose Russian', async () => {
   const { pickAudio } = await import('../src/playout.js');
   const tracks = [
