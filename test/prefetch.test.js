@@ -83,3 +83,22 @@ test('a German Easynews filename can beat an explicitly English file when audio 
     { ...channel, options: { audioLanguage: 'deu', subtitles: 'off' } }, probeFn);
   assert.equal(got.cand.url, 'german');
 });
+
+
+test('a release with only untagged audio is a last-resort fallback, but no-audio and mixed-language releases are not', async () => {
+  const unknown = [{ tags: { language: 'und' } }];
+  const russian = [{ tags: { language: 'rus' } }];
+  const probeFn = async (url) => ({
+    duration: 1700,
+    subtitles: [],
+    audio: url === 'unknown' ? unknown : url === 'mixed' ? [...unknown, ...russian] : russian,
+  });
+  const got = await pickPlayable(
+    [cand('russian', [1, 0, 0, 0, 0, 0]), cand('unknown', [1, 0, 0, 0, 0, 1])],
+    item, { ...channel, options: { subtitles: 'off' } }, probeFn
+  );
+  assert.equal(got.cand.url, 'unknown');
+  const mixed = await pickPlayable([cand('mixed', [1, 0, 0, 0, 0, 0])], item,
+    { ...channel, options: { subtitles: 'off' } }, probeFn);
+  assert.equal(mixed, null, 'an untagged track does not override a known unwanted language in the same file');
+});
