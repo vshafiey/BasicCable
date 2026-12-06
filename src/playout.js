@@ -108,9 +108,9 @@ export function pickAudio(audio, lang) {
     return matchesLanguage.find((s) => s.disposition?.default) || matchesLanguage[0] || null;
   };
 
-  // Prefer the channel language. For German channels, English is the only fallback.
+  // Prefer the channel language. English and German are mutual fallbacks.
   // Never fall back to an unknown or unrelated language such as Russian.
-  const chosen = choose(want) || (want === 'deu' ? choose('eng') : null);
+  const chosen = choose(want) || (want === 'deu' ? choose('eng') : want === 'eng' ? choose('deu') : null);
   return chosen ? audio.indexOf(chosen) : null;
 }
 
