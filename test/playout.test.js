@@ -157,3 +157,14 @@ test('German channels prefer German audio, fall back only to English, and never 
   assert.equal(pickAudio([{ tags: { language: 'rus' } }], 'deu'), null,
     'an unrelated language is not selected when neither German nor English exists');
 });
+
+
+test('untagged audio is selected only when no known allowed language is available', async () => {
+  const { pickAudio } = await import('../src/playout.js');
+  assert.equal(pickAudio([{ tags: { language: 'und' } }], 'deu'), 0,
+    'an unknown track is the last-resort fallback');
+  assert.equal(pickAudio([{ tags: { language: 'rus' } }, { tags: { language: 'und' } }], 'deu'), null,
+    'unknown audio does not override a known unrelated language');
+  assert.equal(pickAudio([{ tags: { language: 'eng' } }, { tags: { language: 'und' } }], 'deu'), 0,
+    'English remains preferred over an unknown track');
+});

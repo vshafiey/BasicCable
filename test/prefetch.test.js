@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'st-prefetch-'));
+process.env.AUDIO_LANGUAGE_STRICT = '1';
 const { pickPlayable } = await import('../src/prefetch.js');
 
 const item = { video_id: 'tt1:1:1', title: 'Show', season: 1, episode: 1, start: 0, end: 30 * 60000 };
@@ -82,4 +83,23 @@ test('a German Easynews filename can beat an explicitly English file when audio 
   const got = await pickPlayable([german, englishFile], item,
     { ...channel, options: { audioLanguage: 'deu', subtitles: 'off' } }, probeFn);
   assert.equal(got.cand.url, 'german');
+});
+
+
+test('a release with only untagged audio is a last-resort fallback, but no-audio and mixed-language releases are not', async () => {
+  const unknown = [{ tags: { language: 'und' } }];
+  const russian = [{ tags: { language: 'rus' } }];
+  const probeFn = async (url) => ({
+    duration: 1700,
+    subtitles: [],
+    audio: url === 'unknown' ? unknown : url === 'mixed' ? [...unknown, ...russian] : russian,
+  });
+  const got = await pickPlayable(
+    [cand('russian', [1, 0, 0, 0, 0, 0]), cand('unknown', [1, 0, 0, 0, 0, 1])],
+    item, { ...channel, options: { subtitles: 'off' } }, probeFn
+  );
+  assert.equal(got.cand.url, 'unknown');
+  const mixed = await pickPlayable([cand('mixed', [1, 0, 0, 0, 0, 0])], item,
+    { ...channel, options: { subtitles: 'off' } }, probeFn);
+  assert.equal(mixed, null, 'an untagged track does not override a known unwanted language in the same file');
 });

@@ -61,6 +61,7 @@ export async function pickPlayable(candidates, item, channel, probeFn = probe, g
   let wrongLanguage = null; // non-English language, only allowed when strict mode is off
   let englishFallback = null; // best-ranked English release if the wanted language is unavailable
   let germanFallback = null; // best-ranked German release for English channels when English is unavailable
+  let unknownAudioFallback = null; // audio exists, but its language tag is missing or undetermined
   let languageHintFallback = null; // untagged audio in a file whose name strongly suggests the wanted language
   let looked = 0;
   for (const cand of candidates.slice(0, MAX_LOOKED_AT)) {
@@ -92,12 +93,15 @@ export async function pickPlayable(candidates, item, channel, probeFn = probe, g
         l === 'deu' || l === 'ger' || l === 'de' || l.startsWith('de-')
       );
 
-      const untaggedAudio = langs.length === 0 || langs.every((l) => l === '?');
+      const untaggedAudio = langs.length > 0 && langs.every((l) => l === '?');
       const wantedGerman = ['de', 'deu', 'ger'].includes(wanted);
       const germanFilename = hasGermanLanguageHint(cand.label);
       if (wantedGerman && untaggedAudio && germanFilename) {
         languageHintFallback ??= prepared;
         log.info(`channel ${channel.number}: ${itemLabel(item)}: untagged audio, German filename hint (${cand.label.slice(0, 80)})`);
+      } else if (untaggedAudio) {
+        unknownAudioFallback ??= prepared;
+        log.info(`channel ${channel.number}: ${itemLabel(item)}: audio language is untagged; keeping it as a last-resort fallback (${cand.label.slice(0, 80)})`);
       } else if (hasEnglish) {
         englishFallback ??= prepared;
         log.info(`channel ${channel.number}: ${itemLabel(item)}: no "${wantLang}" audio track; English fallback available (${cand.label.slice(0, 80)})`);
@@ -136,6 +140,10 @@ export async function pickPlayable(candidates, item, channel, probeFn = probe, g
   if (!first && germanFallback) {
     log.warn(`channel ${channel.number}: ${itemLabel(item)}: no English release; using German audio fallback`);
     return germanFallback;
+  }
+  if (!first && unknownAudioFallback) {
+    log.warn(`channel ${channel.number}: ${itemLabel(item)}: no confirmed allowed audio language; using a release with untagged audio`);
+    return unknownAudioFallback;
   }
   if (!first && wrongLanguage && !AUDIO_STRICT) {
     log.warn(`channel ${channel.number}: ${itemLabel(item)}: no release with the wanted audio language; playing the best one anyway`);
