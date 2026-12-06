@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'st-prefetch-'));
+process.env.AUDIO_LANGUAGE_STRICT = '1';
 const { pickPlayable } = await import('../src/prefetch.js');
 
 const item = { video_id: 'tt1:1:1', title: 'Show', season: 1, episode: 1, start: 0, end: 30 * 60000 };
