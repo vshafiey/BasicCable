@@ -60,6 +60,7 @@ export async function pickPlayable(candidates, item, channel, probeFn = probe, g
   let firstGop = null; // the best-ranked one whose keyframes are close enough
   let wrongLanguage = null; // non-English language, only allowed when strict mode is off
   let englishFallback = null; // best-ranked English release if the wanted language is unavailable
+  let germanFallback = null; // best-ranked German release for English channels when English is unavailable
   let languageHintFallback = null; // untagged audio in a file whose name strongly suggests the wanted language
   let looked = 0;
   for (const cand of candidates.slice(0, MAX_LOOKED_AT)) {
@@ -87,6 +88,9 @@ export async function pickPlayable(candidates, item, channel, probeFn = probe, g
       const hasEnglish = langs.some((l) =>
         l === 'eng' || l === 'en' || l.startsWith('en')
       );
+      const hasGerman = langs.some((l) =>
+        l === 'deu' || l === 'ger' || l === 'de' || l.startsWith('de-')
+      );
 
       const untaggedAudio = langs.length === 0 || langs.every((l) => l === '?');
       const wantedGerman = ['de', 'deu', 'ger'].includes(wanted);
@@ -97,8 +101,11 @@ export async function pickPlayable(candidates, item, channel, probeFn = probe, g
       } else if (hasEnglish) {
         englishFallback ??= prepared;
         log.info(`channel ${channel.number}: ${itemLabel(item)}: no "${wantLang}" audio track; English fallback available (${cand.label.slice(0, 80)})`);
+      } else if (wanted === 'eng' && hasGerman) {
+        germanFallback ??= prepared;
+        log.info(`channel ${channel.number}: ${itemLabel(item)}: no English audio track; German fallback available (${cand.label.slice(0, 80)})`);
       } else {
-        log.info(`channel ${channel.number}: ${itemLabel(item)}: no "${wantLang}" or English audio track, only ${langs.join('/')}; trying next (${cand.label.slice(0, 80)})`);
+        log.info(`channel ${channel.number}: ${itemLabel(item)}: no "${wantLang}" or allowed fallback audio track, only ${langs.join('/')}; trying next (${cand.label.slice(0, 80)})`);
         wrongLanguage ??= prepared;
       }
       continue;
@@ -125,6 +132,10 @@ export async function pickPlayable(candidates, item, channel, probeFn = probe, g
   if (!first && englishFallback) {
     log.warn(`channel ${channel.number}: ${itemLabel(item)}: no release with "${channel.options?.audioLanguage || 'eng'}" audio; using English fallback`);
     return englishFallback;
+  }
+  if (!first && germanFallback) {
+    log.warn(`channel ${channel.number}: ${itemLabel(item)}: no English release; using German audio fallback`);
+    return germanFallback;
   }
   if (!first && wrongLanguage && !AUDIO_STRICT) {
     log.warn(`channel ${channel.number}: ${itemLabel(item)}: no release with the wanted audio language; playing the best one anyway`);
