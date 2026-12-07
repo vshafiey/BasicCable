@@ -404,6 +404,8 @@ Every change reports what each title matched, along with the closest alternative
 
 The Stremio stream list also has a **Start over** entry, which redirects to the debrid link for the current program, from the beginning. Use it if a player has trouble with the live HLS stream.
 
+A **Skip** entry follows it. It cuts the current program short and starts the next one in the guide right away, on that channel only. Everything after it moves up by the time that was left, in the same order; weekly time slots stay put. If the guide has a gap after the current program (before a time slot), the channel's usual rules pick what fills it instead. The channel's stream starts over at the next program's first frame, so it is on within a few seconds, like tuning in; anyone else watching the channel is reconnected. The entry names the program it skips. If that program has already ended by the time you pick it, for example because the channel page was left open, the entry just tunes in. Weather, news and sports channels have no Skip entry.
+
 ## Known limitations
 
 - Video is copied as-is to keep CPU use near zero, except where noted above (burned-in subtitles, sparse keyframes, the "Up next" box). The device you watch on has to decode whatever the release uses, such as HEVC or 10-bit. To avoid a codec, add it to the channel's skip words, for example `HEVC, x265`.

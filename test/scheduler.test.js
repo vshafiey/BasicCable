@@ -368,6 +368,36 @@ test('a double-length episode already on air gets its full length instead of bei
   assert.equal(store.get('SELECT end FROM epg WHERE id = ?', a.id).end, a.end);
 });
 
+test('Skip starts the next program now and moves the rest up, once per link', async () => {
+  const { skipToNext } = await import('../src/playout.js');
+  seedSeries('tt042', 'Skippable', 30, 1, 10);
+  const ch = store.createChannel({ name: 'Skip', round_minutes: 5, fill_mode: 'sequential' });
+  store.addSource(ch.id, { kind: 'series', ref: 'tt042', name: 'Skippable' });
+  const t0 = Date.now() - 10 * 60e3; // ten minutes into the first episode
+  await buildChannel(ch.id, { now: t0 });
+  const before = store.epgRange(ch.id, t0, t0 + 6 * HOUR);
+  const [cur, next, after] = before;
+  assert.equal(await skipToNext(ch.id, next.id), null, 'a link for another program skips nothing');
+
+  const at = Date.now();
+  const res = await skipToNext(ch.id, cur.id);
+  assert.equal(res.skipped.id, cur.id);
+  assert.equal(res.now.id, next.id, 'the next program in the guide, not a new pick');
+  const rows = store.epgRange(ch.id, t0, t0 + 6 * HOUR);
+  const cut = rows.find((r) => r.id === cur.id);
+  assert.ok(Math.abs(cut.end - at) < 2000, 'the skipped program ends now');
+  const moved = rows.find((r) => r.id === next.id);
+  assert.equal(moved.start, cut.end);
+  assert.equal(moved.end - moved.start, next.end - next.start, 'and keeps its length');
+  const shift = after.start - rows.find((r) => r.id === after.id).start;
+  assert.ok(Math.abs(shift - (cur.end - at)) < 2000, 'everything after moves up by the time that was left');
+  assert.deepEqual(rows.slice(1, 6).map((r) => r.video_id), before.slice(1, 6).map((r) => r.video_id), 'same order');
+  assertContiguous(rows);
+
+  assert.equal(await skipToNext(ch.id, cur.id), null, 'the same link again (a player retrying) does nothing');
+  assert.equal(store.epgAt(ch.id, Date.now()).id, next.id);
+});
+
 test('a half-length episode is learned and its slot shortened, not ignored', async () => {
   const { fitGuideToFile } = await import('../src/prefetch.js');
   const { fileFact } = await import('../src/lengths.js');

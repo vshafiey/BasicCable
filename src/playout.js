@@ -5,7 +5,7 @@ import { config, log, redact } from './config.js';
 import { store } from './db.js';
 import { headerArgs } from './probe.js';
 import { prepareStream, dropPrepared, skipUnplayable, preparedFor, fitGuideToFile, seedPrepared } from './prefetch.js';
-import { buildChannel, itemLabel, retimeFrom } from './scheduler.js';
+import { buildChannel, itemLabel, retimeFrom, replaceItem } from './scheduler.js';
 import { subtitlePlan, subtitlesOwnInput, burnFilter } from './subtitles.js';
 import { UP_NEXT_SECONDS, upNextFont, upNextText, upNextFilter } from './upnext.js';
 import { perBreak, clipsFor, pickBreak, readyFile } from './commercials.js';
@@ -962,6 +962,39 @@ export function interruptRunner(channelId) {
   }
   r.dropUnpublished(); // the buffered rest of the skipped program never airs
   return true;
+}
+
+/**
+ * Skip what is on a channel and start the next program in the guide right away: everything after it moves up
+ * by the time that was left, in the same order (time slots stay put). With `itemId`, only if that program is
+ * still the one on (so a player retrying the same link doesn't skip again). Where nothing follows directly (a
+ * gap before a time slot, or the end of the guide), the channel's rules pick what comes next.
+ * With `restart` (the viewer asked from their player, which is opening the stream afresh anyway), the channel's
+ * stream starts over at the next program's first frame instead of after the video already published, which a
+ * newly opened player would otherwise play first. Anyone else watching the channel reconnects.
+ * Resolves to { skipped, now } or null when there was nothing to skip.
+ */
+export async function skipToNext(channelId, itemId = null, { restart = false } = {}) {
+  const id = Number(channelId);
+  // If the channel is streaming, cut where its published video ends: players already have the part before it.
+  let at = Math.max(Date.now(), publishedEdge(id) ?? 0);
+  const cur = store.epgAt(id, at);
+  if (!cur || cur.type === 'utility' || (itemId != null && cur.id !== Number(itemId))) return null;
+  if (restart) {
+    stopRunner(id);
+    at = Math.max(Date.now(), cur.start + 1000);
+  }
+  const next = store.epgAfter(id, cur.start);
+  const moved = next && next.start === cur.end ? await retimeFrom(id, next.id, at) : false;
+  // Less than a second left: it's over anyway.
+  if (moved !== true && !(next && next.start === cur.end && next.start - at < 1000)) {
+    await replaceItem(id, cur.id, { now: Math.min(at, cur.end - 1000) });
+  }
+  if (!restart) interruptRunner(id);
+  const now = store.epgAt(id, at);
+  const channel = store.getChannel(id);
+  log.info(`channel ${channel?.number ?? id}: skipped ${itemLabel(cur)}; now ${now ? itemLabel(now) : 'nothing scheduled'}`);
+  return { skipped: cur, now };
 }
 
 export function stopRunner(channelId) {

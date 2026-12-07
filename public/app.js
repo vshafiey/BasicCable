@@ -987,7 +987,7 @@ async function viewConnect() {
       local ? h('p', { class: 'hint', style: { color: 'var(--warn)' } }, 'You opened this page via localhost, so this URL only works on this machine. Open the web UI through the server\'s LAN address (or set the Public URL in Settings) to get a link other devices can use.') : null,
       copyRow('Addon manifest URL', i.manifestUrl, i.manifestUrl.startsWith('https://') ? h('a', { class: 'btn primary', href: i.manifestUrl.replace(/^https:\/\//, 'stremio://') }, 'Install') : null),
       i.manifestUrl.startsWith('https://') ? null : h('p', { class: 'hint' }, 'To install, copy this URL, open Stremio → Addons, paste it into the search box at the top and press Install. (A one-click link only works for https addresses.)'),
-      h('p', { class: 'hint' }, 'Channels appear under Discover → TV → Basic Cable. Opening a channel joins whatever is on, at the current point in the episode. The "Start over" stream plays the current program from the beginning.'),
+      h('p', { class: 'hint' }, 'Channels appear under Discover → TV → Basic Cable. Opening a channel joins whatever is on, at the current point in the episode. The "Start over" stream plays the current program from the beginning, and "Skip" cuts it short and starts the next program in the guide now.'),
       h('p', { class: 'hint' }, 'Stremio desktop, Android and Android TV accept a plain http:// LAN address. Stremio Web (web.stremio.com) requires https — put Basic Cable behind a reverse proxy with a certificate if you use it there.')),
     h('div', { class: 'panel' },
       h('h2', {}, 'IPTV players (VLC, Kodi, TiviMate, Jellyfin, Plex…)'),

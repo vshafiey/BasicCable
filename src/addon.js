@@ -3,7 +3,7 @@ import { VERSION } from './config.js';
 import { store } from './db.js';
 import { send, baseUrl, clientIp, HttpError } from './http.js';
 import { itemLabel } from './scheduler.js';
-import { getRunner, peekRunner, tuneIn, mayWatch } from './playout.js';
+import { getRunner, peekRunner, tuneIn, mayWatch, skipToNext } from './playout.js';
 import { findStreams } from './picker.js';
 import { preparedFor } from './prefetch.js';
 import { artUrl, artFile, ensureArt } from './art.js';
@@ -132,6 +132,14 @@ export function registerAddon(router) {
         url: `${base}/direct/${channel.id}/${cur.id}`,
         behaviorHints: { notWebReady: true, bingeGroup: `basiccable-direct-${channel.id}` },
       });
+      // The live stream, after cutting the current program short. The id makes a retried link harmless.
+      if (next) {
+        streams.push({
+          name: 'Basic Cable\nSkip',
+          title: `Skip ${itemLabel(cur)}\nand start ${itemLabel(next)} now`,
+          url: `${base}/live/${channel.id}/index.m3u8?skip=${cur.id}`,
+        });
+      }
     }
     send(res, 200, { streams }, NO_CACHE);
   });
@@ -159,6 +167,11 @@ export function registerAddon(router) {
     const channel = store.getChannel(id);
     if (!channel || !channel.enabled) throw new HttpError(404, 'No such channel');
     const ip = clientIp(req);
+    // The "Skip" stream: cut the program it was offered for short first (only on a real GET; Stremio's server
+    // sends a HEAD as well, and that must not skip anything). The player is opening the stream afresh, so the
+    // channel's stream starts over too: otherwise it would first play the skipped program's last published video.
+    const skip = req.method === 'GET' && new URL(req.url, 'http://local').searchParams.get('skip');
+    if (skip) await skipToNext(channel.id, skip, { restart: true });
     await getRunner(channel.id);
     tuneIn(ip, channel.id);
     await liveRunner(channel.id, ip);
