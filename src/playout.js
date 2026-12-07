@@ -439,10 +439,15 @@ export class ChannelRunner {
         log.warn(`channel ${channel.number}: ${itemLabel(item)} failed to start with subtitles on their own connection; playing it without them`);
         continue;
       }
-      // Died right away: the file doesn't remux cleanly (odd codec/container) or the link is dead.
+      // Died right away: don't make a struggling stream worse by re-encoding it. Forget this
+      // candidate and try the next ranked release; the next attempt still uses the normal copy path.
       if (!transcode && subs?.delivery !== 'burn') {
-        transcode = true;
-        log.warn(`channel ${channel.number}: ${itemLabel(item)} failed to start, trying again with the video re-encoded`);
+        log.warn(`channel ${channel.number}: ${itemLabel(item)} failed to start without re-encoding; trying the next stream`);
+        transcode = false;
+        noSubs = false;
+        dropPrepared(item, channel, cand.url);
+        prep = await prepare();
+        if (prep === undefined) return 'failed';
         continue;
       }
       transcode = false;
