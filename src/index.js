@@ -7,7 +7,6 @@ import { registerAddon } from './addon.js';
 import { registerApi } from './api.js';
 import { startScheduler } from './scheduler.js';
 import { startReaper, ffmpegCaps, runnerStatus, stopRunner } from './playout.js';
-import { startPrefetcher } from './prefetch.js';
 import { mcpHandler } from './mcp.js';
 import { repairGuide } from './repair.js';
 import { prerenderArt } from './art.js';
@@ -113,7 +112,6 @@ server.listen(config.port, config.host, async () => {
   startCommercials();
   startMusic(store.listChannels().map((c) => c.options?.utility?.music).filter(Boolean));
   startScheduler();
-  startPrefetcher();
   // Clean up any guide items an older build stretched too far.
   setTimeout(() => repairGuide().catch((e) => log.error('guide repair failed:', e)), 3000).unref?.();
   setTimeout(() => prerenderArt(store.listChannels()), 1000).unref?.();
