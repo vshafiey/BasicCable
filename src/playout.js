@@ -4,7 +4,7 @@ import { spawn, execFile } from 'node:child_process';
 import { config, log, redact } from './config.js';
 import { store } from './db.js';
 import { headerArgs } from './probe.js';
-import { prepareStream, dropPrepared, skipUnplayable, preparedFor, fitGuideToFile, seedPrepared } from './prefetch.js';
+import { avoidRepeat, prepareStream, dropPrepared, skipUnplayable, preparedFor, fitGuideToFile, seedPrepared } from './prefetch.js';
 import { buildChannel, itemLabel, retimeFrom } from './scheduler.js';
 import { subtitlePlan, subtitlesOwnInput, burnFilter } from './subtitles.js';
 import { UP_NEXT_SECONDS, upNextFont, upNextText, upNextFilter } from './upnext.js';
@@ -264,6 +264,8 @@ export class ChannelRunner {
   async playItem(item, { following = false } = {}) {
     const channel = store.getChannel(this.channelId);
     if (!channel) { this.stop(); return 'failed'; }
+    // Keep the no-repeat correction, but run it only when this program becomes active.
+    if (item.type !== 'utility') item = (await avoidRepeat(item, channel)) || item;
     this.setStatus({ state: 'resolving', item: { ...item, label: itemLabel(item) }, stream: null, message: '' });
 
     // Resolve and probe the current program only when a viewer tunes in to the channel.
