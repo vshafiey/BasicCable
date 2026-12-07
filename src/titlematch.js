@@ -124,7 +124,7 @@ export function namesOtherTitle(stream, own, known) {
 
   // A title in a different writing system cannot safely be called unrelated from its spelling alone.
   // Known aliases have already been checked above; keep an unknown non-Latin title rather than rejecting it.
-  if (/\\p{L}/u.test(rt.name) && !/\\p{Script=Latin}/u.test(rt.name)) return false;
+  if ([...rt.name].some((char) => char.codePointAt(0) > 127)) return false;
 
   // Also reject clearly unrelated Latin-script release titles, even if they are not
   // present in the server's known-title database.
