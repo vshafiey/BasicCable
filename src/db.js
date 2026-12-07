@@ -18,8 +18,6 @@ const DEFAULT_SETTINGS = {
   preferKeywords: ['Superfan'],
   // Releases whose name contains one of these words (whole words) are never used, on any channel.
   blockKeywords: ['YIFY', 'YTS'],
-  // Find, rank and probe each item's stream this many minutes before it airs (0 turns it off).
-  prefetchMinutes: 10,
 };
 
 const SCHEMA = `
