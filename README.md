@@ -25,7 +25,6 @@ Each channel has a guide that runs on the real clock. Open a channel in Stremio 
 - **"Up next" box**: optionally, during a program's last minute, a box in the corner shows the next two programs. See [Up next box](#up-next-box).
 - **Weather, news and sports channels**: generated channels with the forecast for your zip code over classical music; the latest headlines from AP, NPR, PBS and your own RSS feeds scrolling over Bing's picture of the day, with jazz; and scorecards for your state's pro and college teams, with LIVE scores and the over-the-air channel carrying each game. See [Utility channels](#utility-channels).
 - **Carries on after a restart**: a channel that was playing when the container restarted resumes with the same stream, without asking the addons again. See [Restarts](#restarts).
-- **Streams picked in advance**: about 10 minutes before a program starts, its file is chosen and checked. Tuning in then only has to start the video. See [Fast tune-in](#fast-tune-in).
 - **Backup and restore**: export channels, pools, wildcards, slots and each show's progress to one JSON file and import it elsewhere. See [Backup and restore](#backup-and-restore).
 - **One stream per device**: each viewer IP watches one channel at a time, and the channel you switch away from stops. See [Stream cap](#stream-cap).
 - **MCP server**: Claude, or any MCP client, can create and edit channels from requests like "make a Saturday-morning cartoons channel". See [MCP server](#mcp-server).
@@ -309,25 +308,15 @@ Each watched channel keeps its read-ahead buffer and its last minute of publishe
 
 Size it for the number of channels you'll watch at once. If it fills up, the read-ahead shrinks rather than failing.
 
-## Fast tune-in
+## On-demand stream lookup
 
-Opening a channel would otherwise wait for every stream addon to answer and then check the chosen file, which can take several seconds with slow addons. To avoid that, once a minute Basic Cable prepares the current program and anything starting within the next **Prepare streams ahead** minutes (Settings, default 10) on every enabled channel:
-
-1. It asks the addons for streams and ranks them.
-2. It checks that the top file is reachable and real, not a debrid "downloading" placeholder.
-3. It keeps that choice for up to 2 hours.
-
-Opening the channel then starts ffmpeg right away, and the program's log line says `stream was prepared ahead`. In testing with addons that took 5 seconds to answer, tune-in went from 6.2 s to 1.0 s. The playlist is handed to the player as soon as the first segment is written; the next ones follow within seconds, before the player asks again.
-
-Preparing a stream also reveals the file's real length, and the program's guide slot is set to match it. A Superfan episode gets its full extended length instead of being cut off, and a 21-minute file in a 25-minute slot hands the extra 4 minutes to the next program. Only programs that haven't started are changed. The length is remembered, so the next time that episode (or another of the show) is planned, the guide already has it right. A file holding two episodes is spotted here too. See [Scheduling details](#scheduling-details).
+Basic Cable resolves and checks a program only when that program becomes active on a channel. It asks the configured stream addons, ranks their results and checks the selected file at that point. It does not search for or probe upcoming programs in the background, warm up the next program during playback, or prepare a program during commercial breaks. This avoids addon and indexer requests for programs nobody watches, at the cost of waiting for the current program's stream to be found and checked when it starts.
 
 ### Episodes with nothing playable
 
-Sometimes no addon has a usable copy: every result is uncached, torrent-only or filtered out. Basic Cable then puts something else in that spot by the channel's usual rules. In-order channels play the next episode and continue the show from there, random channels pick another random episode, and pools with several titles may move on to a different show.
+Sometimes no addon has a usable stream: every result is uncached, torrent-only or filtered out. When that program becomes active, Basic Cable puts something else in its place by the channel's usual rules. In-order channels play the next episode, random channels pick another random episode, and pools with several titles may move on to a different show.
 
-An upcoming program is replaced before it airs. A program already on air is cut off and the replacement starts immediately. The replacement is checked right away as well, and a run of missing episodes is skipped in one go. Tuning in does the same, even with preparing turned off, so you get the next playable episode instead of a "couldn't play" screen.
-
-A skipped episode isn't scheduled again for 6 hours. After that it gets another chance, since debrid caches change.
+If the replacement also has no playable stream, Basic Cable tries another title as part of the same active playback attempt. A skipped episode isn't scheduled again for 6 hours. After that it gets another chance, since debrid caches change.
 
 In these cases Basic Cable treats the problem as an outage, skips nothing, and tries again later:
 
@@ -335,11 +324,7 @@ In these cases Basic Cable treats the problem as an outage, skips nothing, and t
 - an addon fails (including answering with only a notice, such as a rate-limit message) and the others have nothing usable;
 - everything on the channel failed recently. The channel keeps its guide and retries rather than skipping through its whole lineup.
 
-Only programs that haven't started are checked ahead of time; a program on air is never cut off by this check.
-
-Lookups are spaced 3–30 seconds apart at random to keep a batch of channels from hitting your addons all at once and tripping their rate limits. Tuning in doesn't wait for this: a program that isn't prepared yet is looked up immediately.
-
-Preparing costs one addon lookup and one file check per program, even when nobody is watching. Set **Prepare streams ahead** to 0 to turn it off.
+A lookup and file check happen only when a viewer tunes in or when the next program actually becomes active on an already-playing channel.
 
 ## Stream cap
 
