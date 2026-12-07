@@ -916,8 +916,7 @@ async function viewSettings() {
         h('label', { class: 'field' }, 'Prefer releases containing', prefer,
           h('span', { class: 'hint' }, 'Comma separated. A match beats every other release, even at a different resolution. "Superfan" picks The Office extended episodes.')),
         h('label', { class: 'field' }, 'Never use releases containing', block,
-          h('span', { class: 'hint' }, 'Comma separated, whole words, every channel. CAM, telesync and TVSYNC releases are always skipped.')),
-
+          h('span', { class: 'hint' }, 'Comma separated, whole words, every channel. CAM, telesync and TVSYNC releases are always skipped.'))),
       h('label', { class: 'check', style: { marginTop: '14px' } }, oneStream, 'One stream per viewer IP'),
       h('p', { class: 'hint' }, 'Each device watches one channel at a time. Switching channels releases the previous one right away, and stops it if nobody else is watching, instead of leaving it running for a minute.')),
     h('div', { class: 'row' }, h('span', { class: 'spacer' }), h('button', { class: 'btn primary', onclick: (e) => save(e.currentTarget) }, 'Save settings')),
