@@ -17,7 +17,7 @@ const probes = (files) => {
   const asked = [];
   const fn = async (url) => {
     asked.push(url);
-    return files[url] === undefined ? null : { duration: 1700, subtitles: files[url] };
+    return files[url] === undefined ? null : { duration: 1700, subtitles: files[url], audio: [{ tags: { language: 'eng' } }] };
   };
   return { fn, asked };
 };
