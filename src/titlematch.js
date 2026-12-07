@@ -63,7 +63,7 @@ export function parseReleaseTitle(text) {
   // "Heat 1995 1080p": a year right before the tags is the release year, not part of the name ("1917" alone is).
   if (year == null && kept.length > 1 && YEAR.test(kept[kept.length - 1])) year = Number(kept.pop());
   const name = normalizeTitle(kept.join(' '));
-  return name ? { name, year } : null;
+  return name && /\\p{L}/u.test(name) ? { name, year } : null;
 }
 
 /** The release name to judge a stream by: its file name when it has one, else the first line that names a file, else the torrent name. */
