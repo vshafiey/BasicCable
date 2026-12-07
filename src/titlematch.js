@@ -122,7 +122,11 @@ export function namesOtherTitle(stream, own, known) {
   // A known different title is always rejected.
   if (elsewhere) return true;
 
-  // Also reject clearly unrelated release titles, even if they are not
+  // A title in a different writing system cannot safely be called unrelated from its spelling alone.
+  // Known aliases have already been checked above; keep an unknown non-Latin title rather than rejecting it.
+  if (/\\p{L}/u.test(rt.name) && !/\\p{Script=Latin}/u.test(rt.name)) return false;
+
+  // Also reject clearly unrelated Latin-script release titles, even if they are not
   // present in the server's known-title database.
   // Allow either title to contain the other, since EPG titles may include
   // season/episode and episode-name suffixes.
