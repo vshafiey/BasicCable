@@ -99,7 +99,7 @@ export function pickAudio(audio, lang) {
     return language.toLowerCase();
   };
 
-  const want = normalize(lang);
+  const want = normalize(lang || 'eng');
   const commentary = (s) => /comment/i.test(s.tags?.title || '');
   const usable = audio.filter((s) => !commentary(s));
   const matches = (s, language) => normalize(s.tags?.language, s.tags?.title) === language;
@@ -110,7 +110,9 @@ export function pickAudio(audio, lang) {
 
   // Prefer the channel language. English and German are mutual fallbacks; an untagged track
   // is the last resort when no known allowed language exists. Never choose an unrelated language.
-  const chosen = choose(want) || (want === 'deu' ? choose('eng') : want === 'eng' ? choose('deu') : null) || choose('?');
+  const knownLanguageExists = usable.some((s) => normalize(s.tags?.language, s.tags?.title) !== '?');
+  const chosen = choose(want) || (want === 'deu' ? choose('eng') : want === 'eng' ? choose('deu') : null) ||
+    (!knownLanguageExists ? choose('?') : null);
   return chosen ? audio.indexOf(chosen) : null;
 }
 
