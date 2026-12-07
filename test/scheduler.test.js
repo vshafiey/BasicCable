@@ -373,17 +373,24 @@ test('Skip starts the next program now and moves the rest up, once per link', as
   seedSeries('tt042', 'Skippable', 30, 1, 10);
   const ch = store.createChannel({ name: 'Skip', round_minutes: 5, fill_mode: 'sequential' });
   store.addSource(ch.id, { kind: 'series', ref: 'tt042', name: 'Skippable' });
-  const t0 = Date.now() - 10 * 60e3; // ten minutes into the first episode
+  const t0 = Date.now() - 10 * 60e3;
   await buildChannel(ch.id, { now: t0 });
-  const before = store.epgRange(ch.id, t0, t0 + 6 * HOUR);
+
+  // buildChannel aligns its first row to the half-hour. Depending on when this test starts,
+  // that row may already have ended; use the item actually on air rather than assuming rows[0].
+  const current = store.epgAt(ch.id, Date.now());
+  assert.ok(current, 'there is a program on air');
+  const before = store.epgRange(ch.id, current.start, current.start + 6 * HOUR);
   const [cur, next, after] = before;
+  assert.ok(cur && next && after, 'the guide has a current item and two following items');
+  assert.equal(cur.id, current.id);
   assert.equal(await skipToNext(ch.id, next.id), null, 'a link for another program skips nothing');
 
   const at = Date.now();
   const res = await skipToNext(ch.id, cur.id);
   assert.equal(res.skipped.id, cur.id);
   assert.equal(res.now.id, next.id, 'the next program in the guide, not a new pick');
-  const rows = store.epgRange(ch.id, t0, t0 + 6 * HOUR);
+  const rows = store.epgRange(ch.id, cur.start, cur.start + 6 * HOUR);
   const cut = rows.find((r) => r.id === cur.id);
   assert.ok(Math.abs(cut.end - at) < 2000, 'the skipped program ends now');
   const moved = rows.find((r) => r.id === next.id);

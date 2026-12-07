@@ -68,13 +68,24 @@ export function parseReleaseTitle(text) {
 
 /** The release name to judge a stream by: its file name when it has one, else the first line that names a file, else the torrent name. */
 export function streamReleaseTitle(stream) {
-  const lines = [stream.title, stream.description].filter(Boolean).join('\n').split('\n').map((l) => l.trim()).filter(Boolean);
-  const order = [stream.behaviorHints?.filename, ...lines.filter((l) => VIDEO_EXT.test(l)), lines[0]].filter(Boolean);
-  for (const text of order) {
-    const t = parseReleaseTitle(text);
-    if (t) return t;
+  const filename = stream.behaviorHints?.filename;
+  if (filename) {
+    // The selected file is authoritative. If it is only a generic name (e.g. "1.mp4"), do not
+    // fall back to the pack/torrent title: that can make an unrelated container name look definitive.
+    return parseReleaseTitle(filename);
   }
-  return null;
+
+  const lines = [stream.title, stream.description].filter(Boolean).join('\n').split('\n').map((l) => l.trim()).filter(Boolean);
+  const files = lines.filter((line) => VIDEO_EXT.test(line));
+  if (files.length) {
+    for (const file of files) {
+      const parsed = parseReleaseTitle(file);
+      if (parsed) return parsed;
+    }
+    // A file was named, but none of the file names contains a usable title.
+    return null;
+  }
+  return lines.length ? parseReleaseTitle(lines[0]) : null;
 }
 
 /** "2003–2005" -> [2003, 2005]; "2023–" -> [2023, this year]; "1995" -> [1995, 1995]. */
