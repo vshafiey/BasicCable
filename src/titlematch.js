@@ -69,21 +69,26 @@ export function parseReleaseTitle(text) {
 /** The release name to judge a stream by: its file name when it has one, else the first line that names a file, else the torrent name. */
 export function streamReleaseTitle(stream) {
   const filename = stream.behaviorHints?.filename;
-  if (filename) {
-    // The selected file is authoritative. If it is only a generic name (e.g. "1.mp4"), do not
-    // fall back to the pack/torrent title: that can make an unrelated container name look definitive.
-    return parseReleaseTitle(filename);
-  }
-
   const lines = [stream.title, stream.description].filter(Boolean).join('\n').split('\n').map((l) => l.trim()).filter(Boolean);
   const files = lines.filter((line) => VIDEO_EXT.test(line));
+  const episodeOnly = /^(?:s\d{1,2}(?:e\d{1,3})*|\d{1,2}x\d{2,3})(?:\b|[ ._-])/i;
+
+  if (filename) {
+    const parsed = parseReleaseTitle(filename);
+    if (parsed) return parsed;
+    // Some addons expose only "S01E01 Episode name" as the selected filename. In that case the
+    // torrent title is the only place that contains the series name. A numeric file like "1.mp4"
+    // is not enough evidence to fall back to the pack/torrent title.
+    if (!episodeOnly.test(filename)) return null;
+  }
+
   if (files.length) {
     for (const file of files) {
       const parsed = parseReleaseTitle(file);
       if (parsed) return parsed;
     }
-    // A file was named, but none of the file names contains a usable title.
-    return null;
+    // Episode-only filenames can fall back to the pack title; generic/unreadable file names cannot.
+    if (!files.some((file) => episodeOnly.test(file))) return null;
   }
   return lines.length ? parseReleaseTitle(lines[0]) : null;
 }
