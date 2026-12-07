@@ -266,7 +266,7 @@ export class ChannelRunner {
     if (!channel) { this.stop(); return 'failed'; }
     this.setStatus({ state: 'resolving', item: { ...item, label: itemLabel(item) }, stream: null, message: '' });
 
-    // Normally the prefetcher has already picked and probed a file, so this returns at once.
+    // Resolve and probe the current program only when a viewer tunes in to the channel.
     const t0 = Date.now();
     const prepare = async () => {
       try {
@@ -303,18 +303,14 @@ export class ChannelRunner {
     }
     const waited = Date.now() - t0;
 
-    // Normally the prefetcher already sized this program's slot to its file. If it didn't get to (tuned in
-    // right after a restart, prefetching off), make room for a longer file now rather than cutting it off, and
-    // remember the file's length either way (a shorter one is left for the next program's start to correct).
+    // Resolve streams on demand: learn the selected file's real length now, when this program starts,
+    // and correct the guide without checking upcoming programs in the background.
     if (prep.info?.duration && !prep.fitted) {
       prep.fitted = true;
       await fitGuideToFile(item, channel, prep, { onAir: true }).catch((e) => log.warn(`channel ${channel.number}: couldn't fit the guide: ${e.message}`));
       item = store.get('SELECT * FROM epg WHERE id = ?', item.id) || item;
     }
 
-    // Warm up whatever comes next so the hand-over is quick.
-    const next = store.epgAfter(this.channelId, item.start);
-    if (next) prepareStream(next, channel).catch(() => {});
 
     let transcode = false;
     let noSubs = false; // the subtitles' own connection failed: play this stream without them
@@ -599,7 +595,6 @@ export class ChannelRunner {
     const recent = [...(recentAds.get(this.channelId) || [])];
     const clips = pickBreak(clipsFor(channel), count, (next.start - this.clock()) / 1000 - 1, recent);
     if (!clips.length) return;
-    prepareStream(next, channel).catch(() => {}); // have the next program ready when the break ends
     this.setStatus({ state: 'break', item: { ...next, label: itemLabel(next) }, stream: null, message: `Commercial break before ${itemLabel(next)}` });
     log.info(`channel ${channel.number}: commercial break before ${itemLabel(next)}: ${clips.map((c) => `${c.bundle}/${c.file}`).join(', ')}`);
     for (const clip of clips) {
