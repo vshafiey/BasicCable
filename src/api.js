@@ -132,7 +132,6 @@ async function applySettings(b) {
     patch.blockKeywords = (Array.isArray(b.blockKeywords) ? b.blockKeywords : String(b.blockKeywords).split(','))
       .map((k) => String(k).trim()).filter(Boolean);
   }
-  if (b.prefetchMinutes !== undefined) patch.prefetchMinutes = Math.min(60, Math.max(0, parseInt(b.prefetchMinutes, 10) || 0));
   const before = store.getSettings();
   const after = store.saveSettings(patch);
   if (patch.timezone && patch.timezone !== before.timezone) {
@@ -155,7 +154,7 @@ function channelDetail(c) {
 
 const BACKUP_VERSION = 1;
 const BACKUP_APPS = ['basiccable', 'streamtube'];
-const SETTINGS_KEYS = ['streamAddons', 'metaAddon', 'timezone', 'publicUrl', 'defaultResolution', 'oneStreamPerIp', 'preferKeywords', 'blockKeywords', 'prefetchMinutes'];
+const SETTINGS_KEYS = ['streamAddons', 'metaAddon', 'timezone', 'publicUrl', 'defaultResolution', 'oneStreamPerIp', 'preferKeywords', 'blockKeywords'];
 
 /**
  * Where each show is right now, so episodes continue in order on the new install. The stored cursors already
